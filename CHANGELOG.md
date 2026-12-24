@@ -16,6 +16,7 @@ All notable changes to this project will be documented in this file.
   `unlock` and `alloc_at` return `Error::InvalidParameter`.
 - `Protection::READ` and `Protection::EXECUTE` are no longer swapped on GNU/Hurd
   and Redox.
+- `Error::SystemCall` now contains the actual error code on Redox, instead of 0.
 
 ## [4.0.2] - 2026-11-19
 
