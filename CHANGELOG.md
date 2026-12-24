@@ -10,6 +10,10 @@ All notable changes to this project will be documented in this file.
   range, when the range starts inside a region and spans several (#45).
 - Queries on OpenBSD no longer end early if another thread splits a region, which
   could cause mapped memory to be reported as unmapped.
+- A range that exceeds the address space no longer overflows, which caused a panic
+  in debug builds, and only part of the range to be used in release builds.
+  `query_range` clamps the range, and all other functions return
+  `Error::InvalidParameter`.
 
 ## [4.0.2] - 2026-11-19
 
