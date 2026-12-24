@@ -174,6 +174,9 @@ pub fn alloc(size: usize, protection: Protection) -> Result<Allocation> {
 /// Allocates one or more pages of memory, at a specific address, with a defined
 /// protection.
 ///
+/// Existing mappings are never replaced. If any part of the range is already
+/// mapped, an error is returned.
+///
 /// The returned allocation is not guaranteed to reside at the requested
 /// address. For example, on Windows, new allocations outside already-reserved
 /// memory are aligned to the OS allocation granularity (typically 64 KiB).
@@ -181,7 +184,7 @@ pub fn alloc(size: usize, protection: Protection) -> Result<Allocation> {
 /// # Implementation
 ///
 /// This function is implemented using `VirtualAlloc` on Windows, and `mmap`
-/// with `MAP_FIXED` on POSIX.
+/// (without replacing existing mappings) on POSIX.
 ///
 /// # Parameters
 ///
@@ -194,6 +197,8 @@ pub fn alloc(size: usize, protection: Protection) -> Result<Allocation> {
 ///
 /// - If an interaction with the underlying operating system fails, an error
 ///   will be returned.
+/// - If the range is already in use, or the operating system cannot allocate
+///   memory at the address, an error will be returned.
 /// - If size is zero, [`Error::InvalidParameter`] will be returned.
 #[inline]
 pub fn alloc_at<T>(address: *const T, size: usize, protection: Protection) -> Result<Allocation> {
@@ -272,9 +277,27 @@ mod tests {
 
   #[test]
   fn alloc_can_allocate_unused_region() -> Result<()> {
-    let base = alloc(1, Protection::NONE)?.as_ptr::<()>();
-    let memory = alloc_at(base, 1, Protection::READ_WRITE)?;
-    assert_eq!(memory.as_ptr(), base);
+    // Tests run concurrently, so another thread may map the freed page before
+    // it is requested. Retry to rule out such a race.
+    for _ in 0..16 {
+      let base = alloc(1, Protection::NONE)?.as_ptr::<()>();
+      if let Ok(memory) = alloc_at(base, 1, Protection::READ_WRITE) {
+        assert_eq!(memory.as_ptr(), base);
+        return Ok(());
+      }
+    }
+
+    panic!("expected the freed page to be available");
+  }
+
+  #[test]
+  fn alloc_at_does_not_replace_mapped_memory() -> Result<()> {
+    let mut memory = alloc(page::size() * 3, Protection::READ_WRITE)?;
+    let middle = unsafe { memory.as_mut_ptr::<u8>().add(page::size()) };
+    unsafe { middle.write(0xAA) };
+
+    assert!(alloc_at(middle, 1, Protection::READ_WRITE).is_err());
+    assert_eq!(unsafe { middle.read() }, 0xAA);
     Ok(())
   }
 
