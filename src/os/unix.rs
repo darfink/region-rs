@@ -5,10 +5,18 @@ use libc::{PROT_EXEC, PROT_READ, PROT_WRITE};
 /// Flags for mapping memory at a specific address.
 ///
 /// `MAP_FIXED` on its own must never be used, since it replaces any existing
-/// mappings. Without it, the address is a hint which the kernel follows if the
-/// range is free. FreeBSD & NetBSD ignore hints close to the data segment unless
-/// these flags are used, neither of which replaces existing mappings.
+/// mappings. None of these flags do.
+///
+/// Without any flag the address is a hint, which most kernels follow if the
+/// range is free. The others need a flag: FreeBSD & NetBSD ignore hints close to
+/// the data segment, Linux ignores them close to a stack, and Redox ignores them
+/// entirely. Linux before 4.17 does not know its flag, and treats the address as
+/// a hint.
 const MAP_AT_ADDRESS: libc::c_int = {
+  #[cfg(target_os = "linux")]
+  {
+    libc::MAP_FIXED_NOREPLACE
+  }
   #[cfg(target_os = "freebsd")]
   {
     libc::MAP_FIXED | libc::MAP_EXCL
@@ -17,7 +25,17 @@ const MAP_AT_ADDRESS: libc::c_int = {
   {
     libc::MAP_TRYFIXED
   }
-  #[cfg(not(any(target_os = "freebsd", target_os = "netbsd")))]
+  #[cfg(target_os = "redox")]
+  {
+    // `MAP_FIXED_NOREPLACE`, which older versions of `libc` do not define
+    0x000C
+  }
+  #[cfg(not(any(
+    target_os = "linux",
+    target_os = "freebsd",
+    target_os = "netbsd",
+    target_os = "redox"
+  )))]
   {
     0
   }

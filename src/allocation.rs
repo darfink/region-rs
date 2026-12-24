@@ -188,7 +188,8 @@ pub fn alloc(size: usize, protection: Protection) -> Result<Allocation> {
 ///
 /// # Parameters
 ///
-/// - The address is rounded down to the closest page boundary.
+/// - The address is rounded down to the closest page boundary. If this results in
+///   a null address, the operating system decides the address, as for [`alloc`].
 /// - The size may not be zero.
 /// - The size is rounded up to the closest page boundary, relative to the
 ///   address.
@@ -277,27 +278,53 @@ mod tests {
 
   #[test]
   fn alloc_can_allocate_unused_region() -> Result<()> {
+    alloc_at_freed_page(Protection::READ_WRITE)
+  }
+
+  #[test]
+  #[cfg(not(any(target_os = "openbsd", target_os = "netbsd")))]
+  fn alloc_can_allocate_unused_executable_region() -> Result<()> {
+    alloc_at_freed_page(Protection::READ_WRITE_EXECUTE)
+  }
+
+  fn alloc_at_freed_page(protection: Protection) -> Result<()> {
     // Tests run concurrently, so another thread may map the freed page before
     // it is requested. Retry to rule out such a race.
+    let mut attempts = alloc::vec::Vec::new();
     for _ in 0..16 {
       let base = alloc(1, Protection::NONE)?.as_ptr::<()>();
-      if let Ok(memory) = alloc_at(base, 1, Protection::READ_WRITE) {
-        assert_eq!(memory.as_ptr(), base);
-        return Ok(());
+      match alloc_at(base, 1, protection) {
+        Ok(memory) => {
+          assert_eq!(memory.as_ptr(), base);
+          return Ok(());
+        }
+        Err(error) => attempts.push(error),
       }
     }
 
-    panic!("expected the freed page to be available");
+    panic!("expected a freed page to be available, got {attempts:?}");
   }
 
   #[test]
   fn alloc_at_does_not_replace_mapped_memory() -> Result<()> {
-    let mut memory = alloc(page::size() * 3, Protection::READ_WRITE)?;
-    let middle = unsafe { memory.as_mut_ptr::<u8>().add(page::size()) };
-    unsafe { middle.write(0xAA) };
+    let pz = page::size();
+    let mut memory = alloc(pz * 3, Protection::READ_WRITE)?;
+    let base = memory.as_mut_ptr::<u8>();
+    let size = memory.len();
+    unsafe { base.write_bytes(0xAA, size) };
 
-    assert!(alloc_at(middle, 1, Protection::READ_WRITE).is_err());
-    assert_eq!(unsafe { middle.read() }, 0xAA);
+    // Within, across the start, across the end & around the mapped memory
+    for (address, size) in [
+      (base.wrapping_add(pz), pz),
+      (base.wrapping_sub(pz), pz * 2),
+      (base.wrapping_add(pz * 2), pz * 2),
+      (base.wrapping_sub(pz), pz * 5),
+    ] {
+      assert!(alloc_at(address, size, Protection::READ_WRITE).is_err());
+    }
+
+    let bytes = unsafe { core::slice::from_raw_parts(base, size) };
+    assert!(bytes.iter().all(|byte| *byte == 0xAA));
     Ok(())
   }
 
