@@ -123,6 +123,9 @@ pub unsafe fn protect_with_handle<T>(
     region.size = end.saturating_sub(start);
   }
 
+  // OpenBSD can report empty regions, which cannot be protected
+  regions.retain(|region| !region.is_empty());
+
   Ok(ProtectGuard::new(regions))
 }
 
@@ -329,11 +332,19 @@ mod tests {
           }
 
           let size = pz * (end - start);
-          drop(protect_with_handle(
-            base.add(pz * start),
-            size,
-            Protection::READ_EXECUTE,
-          )?);
+          let handle = protect_with_handle(base.add(pz * start), size, Protection::READ_EXECUTE)?;
+
+          for (index, original) in pages.iter().enumerate() {
+            let expected = if (start..end).contains(&index) {
+              Protection::READ_EXECUTE
+            } else {
+              *original
+            };
+            let actual = query(base.add(pz * index))?.protection();
+            assert_eq!(actual, expected, "held: page {index}, range {start}..{end}");
+          }
+
+          drop(handle);
 
           for (index, expected) in pages.iter().enumerate() {
             let actual = query(base.add(pz * index))?.protection();
