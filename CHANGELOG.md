@@ -12,8 +12,8 @@ All notable changes to this project will be documented in this file.
   could cause mapped memory to be reported as unmapped.
 - A range that exceeds the address space no longer overflows, which caused a panic
   in debug builds, and only part of the range to be used in release builds.
-  `query_range` clamps the range, and all other functions return
-  `Error::InvalidParameter`.
+  `query_range` clamps the range, while `protect`, `protect_with_handle`, `lock`,
+  `unlock` and `alloc_at` return `Error::InvalidParameter`.
 
 ## [4.0.2] - 2026-11-19
 
