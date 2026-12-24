@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Dropping a `ProtectGuard` no longer changes the protection of pages past the
+  range, when the range starts inside a region and spans several (#45).
+
 ## [4.0.2] - 2026-11-19
 
 ### Changed

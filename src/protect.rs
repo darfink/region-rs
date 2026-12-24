@@ -114,16 +114,13 @@ pub unsafe fn protect_with_handle<T>(
   // Apply the desired protection flags
   unsafe { protect(address, size, protection)? };
 
-  if let Some(region) = regions.first_mut() {
-    // Offset the lower region to the smallest page boundary
-    region.base = address.cast();
-    region.size -= address.addr().saturating_sub(region.as_range().start);
-  }
-
-  if let Some(region) = regions.last_mut() {
-    // Truncate the upper region to the smallest page boundary
-    let protect_end = address.addr().saturating_add(size);
-    region.size -= region.as_range().end.saturating_sub(protect_end);
+  // The outer regions may extend past the range, so clamp them to it
+  let range = address.addr()..address.addr().saturating_add(size);
+  for region in &mut regions {
+    let start = region.as_range().start.max(range.start);
+    let end = region.as_range().end.min(range.end);
+    region.base = core::ptr::with_exposed_provenance(start);
+    region.size = end.saturating_sub(start);
   }
 
   Ok(ProtectGuard::new(regions))
@@ -306,6 +303,45 @@ mod tests {
       assert_eq!(region.protection(), *expected);
     }
 
+    Ok(())
+  }
+
+  #[test]
+  fn protect_with_handle_restores_every_subrange() -> Result<()> {
+    let pz = page::size();
+    // Adjacent pages share protection, so ranges can start & end mid-region
+    let pages = [
+      Protection::READ_WRITE,
+      Protection::READ_WRITE,
+      Protection::READ_WRITE,
+      Protection::READ,
+      Protection::READ,
+      Protection::NONE,
+    ];
+    let map = crate::alloc(pz * pages.len(), Protection::READ_WRITE)?;
+    let base = map.as_ptr::<u8>();
+
+    for start in 0..pages.len() {
+      for end in start + 1..=pages.len() {
+        unsafe {
+          for (index, protection) in pages.iter().enumerate() {
+            protect(base.add(pz * index), pz, *protection)?;
+          }
+
+          let size = pz * (end - start);
+          drop(protect_with_handle(
+            base.add(pz * start),
+            size,
+            Protection::READ_EXECUTE,
+          )?);
+
+          for (index, expected) in pages.iter().enumerate() {
+            let actual = query(base.add(pz * index))?.protection();
+            assert_eq!(actual, *expected, "page {index}, range {start}..{end}");
+          }
+        }
+      }
+    }
     Ok(())
   }
 }
