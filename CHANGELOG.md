@@ -14,6 +14,8 @@ All notable changes to this project will be documented in this file.
   in debug builds, and only part of the range to be used in release builds.
   `query_range` clamps the range, while `protect`, `protect_with_handle`, `lock`,
   `unlock` and `alloc_at` return `Error::InvalidParameter`.
+- `Protection::READ` and `Protection::EXECUTE` are no longer swapped on GNU/Hurd
+  and Redox.
 
 ## [4.0.2] - 2026-11-19
 
