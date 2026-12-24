@@ -1,4 +1,5 @@
 use alloc::vec::Vec;
+use core::ops::Range;
 
 use crate::{Protection, QueryIter, Region, Result, os, util};
 
@@ -114,9 +115,15 @@ pub unsafe fn protect_with_handle<T>(
   // Apply the desired protection flags
   unsafe { protect(address, size, protection)? };
 
-  // The outer regions may extend past the range, so clamp them to it
   let range = address.addr()..address.addr().saturating_add(size);
-  for region in &mut regions {
+  clamp_regions(&mut regions, range);
+
+  Ok(ProtectGuard::new(regions))
+}
+
+/// Limits regions to the parts within a range, and removes any without one.
+fn clamp_regions(regions: &mut Vec<Region>, range: Range<usize>) {
+  for region in regions.iter_mut() {
     let start = region.as_range().start.max(range.start);
     let end = region.as_range().end.min(range.end);
     region.base = core::ptr::with_exposed_provenance(start);
@@ -125,8 +132,6 @@ pub unsafe fn protect_with_handle<T>(
 
   // OpenBSD can report empty regions, which cannot be protected
   regions.retain(|region| !region.is_empty());
-
-  Ok(ProtectGuard::new(regions))
 }
 
 /// An RAII guard for a scoped protection change.
@@ -307,6 +312,35 @@ mod tests {
     }
 
     Ok(())
+  }
+
+  #[test]
+  fn clamp_regions_limits_outer_and_removes_empty_regions() {
+    let region = |range: Range<usize>, protection| Region {
+      base: ptr::without_provenance(range.start),
+      size: range.len(),
+      protection,
+      ..Region::default()
+    };
+    let mut regions = alloc::vec![
+      region(0x1000..0x4000, Protection::READ_WRITE),
+      region(0x4000..0x4000, Protection::NONE),
+      region(0x5000..0x9000, Protection::READ),
+    ];
+
+    clamp_regions(&mut regions, 0x3000..0x7000);
+
+    let result = regions
+      .iter()
+      .map(|region| (region.as_range(), region.protection()))
+      .collect::<Vec<_>>();
+    assert_eq!(
+      result,
+      [
+        (0x3000..0x4000, Protection::READ_WRITE),
+        (0x5000..0x7000, Protection::READ),
+      ]
+    );
   }
 
   #[test]
