@@ -17,6 +17,11 @@ const MAP_AT_ADDRESS: libc::c_int = {
   {
     libc::MAP_FIXED_NOREPLACE
   }
+  #[cfg(target_os = "android")]
+  {
+    // `MAP_FIXED_NOREPLACE`, which `libc` does not define for Android
+    0x100000
+  }
   #[cfg(target_os = "freebsd")]
   {
     libc::MAP_FIXED | libc::MAP_EXCL
@@ -32,6 +37,7 @@ const MAP_AT_ADDRESS: libc::c_int = {
   }
   #[cfg(not(any(
     target_os = "linux",
+    target_os = "android",
     target_os = "freebsd",
     target_os = "netbsd",
     target_os = "redox"
