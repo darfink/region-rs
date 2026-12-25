@@ -242,3 +242,21 @@ jobs:
 
       - name: clippy
         run: cargo clippy --all-targets -- -D warnings
+
+  docs:
+    name: Docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      # Use the same toolchain and flags as docs.rs, since a failure there cannot
+      # be fixed without publishing a new version.
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@nightly
+
+      - name: Build documentation
+        env:
+          RUSTDOCFLAGS: --cfg docsrs
+        run: cargo +nightly doc --no-deps --all-features
