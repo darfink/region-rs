@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `src/error.rs`."><title>error.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-203241e4.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="region" data-themes="" data-resource-suffix="" data-rustdoc-version="1.100.0 (0ef1bc386 2026-11-09)" data-channel="1.100.0" data-search-js="search-b167f383.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../../static.files/src-script-813739b1.js"></script><script defer src="../../src-files.js"></script><script defer src="../../static.files/main-1814ead3.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">region/</div>error.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! Error types and utilities.
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `src/error.rs`."><title>error.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-020b02a2.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="region" data-themes="" data-resource-suffix="" data-rustdoc-version="1.101.0 (4fe83d837 2026-12-22)" data-channel="1.101.0" data-search-js="search-835b9732.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-9b351432.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../../static.files/src-script-813739b1.js"></script><script defer src="../../src-files.js"></script><script defer src="../../static.files/main-b2682d9c.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-101b5a15.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">region/</div>error.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! Error types and utilities.
 <a href=#2 id=2 data-nosnippet>2</a>
 <a href=#3 id=3 data-nosnippet>3</a></span><span class="kw">use </span>core::fmt;
 <a href=#4 id=4 data-nosnippet>4</a>
@@ -105,59 +105,65 @@
 <a href=#105 id=105 data-nosnippet>105</a></span><span class="kw">fn </span>last_os_error_code() -&gt; i32 {
 <a href=#106 id=106 data-nosnippet>106</a>  <span class="attr">#[cfg(unix)]
 <a href=#107 id=107 data-nosnippet>107</a>  </span>{
-<a href=#108 id=108 data-nosnippet>108</a>    <span class="attr">#[cfg(any(target_os = <span class="string">"linux"</span>, target_os = <span class="string">"hurd"</span>, target_os = <span class="string">"fuchsia"</span>))]
-<a href=#109 id=109 data-nosnippet>109</a>    </span><span class="kw">unsafe </span>{
-<a href=#110 id=110 data-nosnippet>110</a>      <span class="kw-2">*</span>libc::__errno_location()
-<a href=#111 id=111 data-nosnippet>111</a>    }
-<a href=#112 id=112 data-nosnippet>112</a>
-<a href=#113 id=113 data-nosnippet>113</a>    <span class="comment">// Android / NetBSD / OpenBSD expose `__errno`.
-<a href=#114 id=114 data-nosnippet>114</a>    </span><span class="attr">#[cfg(any(target_os = <span class="string">"android"</span>, target_os = <span class="string">"netbsd"</span>, target_os = <span class="string">"openbsd"</span>))]
-<a href=#115 id=115 data-nosnippet>115</a>    </span><span class="kw">unsafe </span>{
-<a href=#116 id=116 data-nosnippet>116</a>      <span class="kw-2">*</span>libc::__errno()
-<a href=#117 id=117 data-nosnippet>117</a>    }
-<a href=#118 id=118 data-nosnippet>118</a>
-<a href=#119 id=119 data-nosnippet>119</a>    <span class="attr">#[cfg(any(
-<a href=#120 id=120 data-nosnippet>120</a>      target_os = <span class="string">"macos"</span>,
-<a href=#121 id=121 data-nosnippet>121</a>      target_os = <span class="string">"ios"</span>,
-<a href=#122 id=122 data-nosnippet>122</a>      target_os = <span class="string">"freebsd"</span>,
-<a href=#123 id=123 data-nosnippet>123</a>      target_os = <span class="string">"dragonfly"
-<a href=#124 id=124 data-nosnippet>124</a>    </span>))]
-<a href=#125 id=125 data-nosnippet>125</a>    </span><span class="kw">unsafe </span>{
-<a href=#126 id=126 data-nosnippet>126</a>      <span class="kw-2">*</span>libc::__error()
-<a href=#127 id=127 data-nosnippet>127</a>    }
-<a href=#128 id=128 data-nosnippet>128</a>
-<a href=#129 id=129 data-nosnippet>129</a>    <span class="attr">#[cfg(any(target_os = <span class="string">"illumos"</span>, target_os = <span class="string">"solaris"</span>))]
+<a href=#108 id=108 data-nosnippet>108</a>    <span class="attr">#[cfg(any(
+<a href=#109 id=109 data-nosnippet>109</a>      target_os = <span class="string">"linux"</span>,
+<a href=#110 id=110 data-nosnippet>110</a>      target_os = <span class="string">"hurd"</span>,
+<a href=#111 id=111 data-nosnippet>111</a>      target_os = <span class="string">"fuchsia"</span>,
+<a href=#112 id=112 data-nosnippet>112</a>      target_os = <span class="string">"redox"
+<a href=#113 id=113 data-nosnippet>113</a>    </span>))]
+<a href=#114 id=114 data-nosnippet>114</a>    </span><span class="kw">unsafe </span>{
+<a href=#115 id=115 data-nosnippet>115</a>      <span class="kw-2">*</span>libc::__errno_location()
+<a href=#116 id=116 data-nosnippet>116</a>    }
+<a href=#117 id=117 data-nosnippet>117</a>
+<a href=#118 id=118 data-nosnippet>118</a>    <span class="comment">// Android / NetBSD / OpenBSD expose `__errno`.
+<a href=#119 id=119 data-nosnippet>119</a>    </span><span class="attr">#[cfg(any(target_os = <span class="string">"android"</span>, target_os = <span class="string">"netbsd"</span>, target_os = <span class="string">"openbsd"</span>))]
+<a href=#120 id=120 data-nosnippet>120</a>    </span><span class="kw">unsafe </span>{
+<a href=#121 id=121 data-nosnippet>121</a>      <span class="kw-2">*</span>libc::__errno()
+<a href=#122 id=122 data-nosnippet>122</a>    }
+<a href=#123 id=123 data-nosnippet>123</a>
+<a href=#124 id=124 data-nosnippet>124</a>    <span class="attr">#[cfg(any(
+<a href=#125 id=125 data-nosnippet>125</a>      target_os = <span class="string">"macos"</span>,
+<a href=#126 id=126 data-nosnippet>126</a>      target_os = <span class="string">"ios"</span>,
+<a href=#127 id=127 data-nosnippet>127</a>      target_os = <span class="string">"freebsd"</span>,
+<a href=#128 id=128 data-nosnippet>128</a>      target_os = <span class="string">"dragonfly"
+<a href=#129 id=129 data-nosnippet>129</a>    </span>))]
 <a href=#130 id=130 data-nosnippet>130</a>    </span><span class="kw">unsafe </span>{
-<a href=#131 id=131 data-nosnippet>131</a>      <span class="kw-2">*</span>libc::___errno()
+<a href=#131 id=131 data-nosnippet>131</a>      <span class="kw-2">*</span>libc::__error()
 <a href=#132 id=132 data-nosnippet>132</a>    }
 <a href=#133 id=133 data-nosnippet>133</a>
-<a href=#134 id=134 data-nosnippet>134</a>    <span class="attr">#[cfg(not(any(
-<a href=#135 id=135 data-nosnippet>135</a>      target_os = <span class="string">"linux"</span>,
-<a href=#136 id=136 data-nosnippet>136</a>      target_os = <span class="string">"android"</span>,
-<a href=#137 id=137 data-nosnippet>137</a>      target_os = <span class="string">"hurd"</span>,
-<a href=#138 id=138 data-nosnippet>138</a>      target_os = <span class="string">"fuchsia"</span>,
-<a href=#139 id=139 data-nosnippet>139</a>      target_os = <span class="string">"macos"</span>,
-<a href=#140 id=140 data-nosnippet>140</a>      target_os = <span class="string">"ios"</span>,
-<a href=#141 id=141 data-nosnippet>141</a>      target_os = <span class="string">"freebsd"</span>,
-<a href=#142 id=142 data-nosnippet>142</a>      target_os = <span class="string">"openbsd"</span>,
-<a href=#143 id=143 data-nosnippet>143</a>      target_os = <span class="string">"netbsd"</span>,
-<a href=#144 id=144 data-nosnippet>144</a>      target_os = <span class="string">"dragonfly"</span>,
-<a href=#145 id=145 data-nosnippet>145</a>      target_os = <span class="string">"illumos"</span>,
-<a href=#146 id=146 data-nosnippet>146</a>      target_os = <span class="string">"solaris"
-<a href=#147 id=147 data-nosnippet>147</a>    </span>)))]
-<a href=#148 id=148 data-nosnippet>148</a>    </span>{
-<a href=#149 id=149 data-nosnippet>149</a>      <span class="number">0
-<a href=#150 id=150 data-nosnippet>150</a>    </span>}
-<a href=#151 id=151 data-nosnippet>151</a>  }
-<a href=#152 id=152 data-nosnippet>152</a>
-<a href=#153 id=153 data-nosnippet>153</a>  <span class="attr">#[cfg(windows)]
-<a href=#154 id=154 data-nosnippet>154</a>  </span>{
-<a href=#155 id=155 data-nosnippet>155</a>    <span class="kw">unsafe </span>{ windows_sys::Win32::Foundation::GetLastError() <span class="kw">as </span>i32 }
-<a href=#156 id=156 data-nosnippet>156</a>  }
-<a href=#157 id=157 data-nosnippet>157</a>
-<a href=#158 id=158 data-nosnippet>158</a>  <span class="attr">#[cfg(not(any(unix, windows)))]
-<a href=#159 id=159 data-nosnippet>159</a>  </span>{
-<a href=#160 id=160 data-nosnippet>160</a>    <span class="number">0
-<a href=#161 id=161 data-nosnippet>161</a>  </span>}
-<a href=#162 id=162 data-nosnippet>162</a>}
+<a href=#134 id=134 data-nosnippet>134</a>    <span class="attr">#[cfg(any(target_os = <span class="string">"illumos"</span>, target_os = <span class="string">"solaris"</span>))]
+<a href=#135 id=135 data-nosnippet>135</a>    </span><span class="kw">unsafe </span>{
+<a href=#136 id=136 data-nosnippet>136</a>      <span class="kw-2">*</span>libc::___errno()
+<a href=#137 id=137 data-nosnippet>137</a>    }
+<a href=#138 id=138 data-nosnippet>138</a>
+<a href=#139 id=139 data-nosnippet>139</a>    <span class="attr">#[cfg(not(any(
+<a href=#140 id=140 data-nosnippet>140</a>      target_os = <span class="string">"linux"</span>,
+<a href=#141 id=141 data-nosnippet>141</a>      target_os = <span class="string">"android"</span>,
+<a href=#142 id=142 data-nosnippet>142</a>      target_os = <span class="string">"hurd"</span>,
+<a href=#143 id=143 data-nosnippet>143</a>      target_os = <span class="string">"fuchsia"</span>,
+<a href=#144 id=144 data-nosnippet>144</a>      target_os = <span class="string">"redox"</span>,
+<a href=#145 id=145 data-nosnippet>145</a>      target_os = <span class="string">"macos"</span>,
+<a href=#146 id=146 data-nosnippet>146</a>      target_os = <span class="string">"ios"</span>,
+<a href=#147 id=147 data-nosnippet>147</a>      target_os = <span class="string">"freebsd"</span>,
+<a href=#148 id=148 data-nosnippet>148</a>      target_os = <span class="string">"openbsd"</span>,
+<a href=#149 id=149 data-nosnippet>149</a>      target_os = <span class="string">"netbsd"</span>,
+<a href=#150 id=150 data-nosnippet>150</a>      target_os = <span class="string">"dragonfly"</span>,
+<a href=#151 id=151 data-nosnippet>151</a>      target_os = <span class="string">"illumos"</span>,
+<a href=#152 id=152 data-nosnippet>152</a>      target_os = <span class="string">"solaris"
+<a href=#153 id=153 data-nosnippet>153</a>    </span>)))]
+<a href=#154 id=154 data-nosnippet>154</a>    </span>{
+<a href=#155 id=155 data-nosnippet>155</a>      <span class="number">0
+<a href=#156 id=156 data-nosnippet>156</a>    </span>}
+<a href=#157 id=157 data-nosnippet>157</a>  }
+<a href=#158 id=158 data-nosnippet>158</a>
+<a href=#159 id=159 data-nosnippet>159</a>  <span class="attr">#[cfg(windows)]
+<a href=#160 id=160 data-nosnippet>160</a>  </span>{
+<a href=#161 id=161 data-nosnippet>161</a>    <span class="kw">unsafe </span>{ windows_sys::Win32::Foundation::GetLastError() <span class="kw">as </span>i32 }
+<a href=#162 id=162 data-nosnippet>162</a>  }
+<a href=#163 id=163 data-nosnippet>163</a>
+<a href=#164 id=164 data-nosnippet>164</a>  <span class="attr">#[cfg(not(any(unix, windows)))]
+<a href=#165 id=165 data-nosnippet>165</a>  </span>{
+<a href=#166 id=166 data-nosnippet>166</a>    <span class="number">0
+<a href=#167 id=167 data-nosnippet>167</a>  </span>}
+<a href=#168 id=168 data-nosnippet>168</a>}
 </code></pre></div></section></main></body></html>
