@@ -28,7 +28,7 @@ mach2 = { version = ">=0.4.2, <0.8", default-features = false }
 
 [target.'cfg(windows)'.dependencies.windows-sys]
 # Accept a range so dependents can unify on a single windows-sys version.
-version = ">=0.52, <=0.61"
+version = ">=0.52, <0.102"
 features = [
   "Win32_Foundation",
   "Win32_System_Memory",
