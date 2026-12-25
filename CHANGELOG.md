@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Dropping a `ProtectGuard` no longer changes the protection of pages past the
+  range, when the range starts inside a region and spans several (#45).
+- Queries on OpenBSD no longer end early if another thread splits a region, which
+  could cause mapped memory to be reported as unmapped.
+
 ## [4.0.2] - 2026-11-19
 
 ### Changed
