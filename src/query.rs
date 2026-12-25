@@ -1,4 +1,4 @@
-use crate::{Error, Region, Result, os, util};
+use crate::{Error, Region, Result, os, page, util};
 
 /// An iterator over the [`Region`]s that encompass an address range.
 ///
@@ -154,15 +154,22 @@ pub fn query<T>(address: *const T) -> Result<Region> {
 /// ```
 #[inline]
 pub fn query_range<T>(address: *const T, size: usize) -> Result<QueryIter> {
-  let (address, size) = util::round_to_page_boundaries(address, size)?;
-  QueryIter::new(address, size)
+  if size == 0 {
+    return Err(Error::InvalidParameter("size"));
+  }
+
+  // Clamp the range if it exceeds the address space. The end is not rounded up,
+  // since a page-aligned region that starts before it also overlaps the range.
+  let base = page::floor(address);
+  let size = (address.addr() - base.addr()).saturating_add(size);
+  QueryIter::new(base, size)
 }
 
 #[cfg(test)]
 mod tests {
   use super::*;
+  use crate::Protection;
   use crate::tests::util::alloc_pages;
-  use crate::{Protection, page};
 
   const TEXT_SEGMENT_PROT: Protection = if cfg!(target_os = "openbsd") {
     Protection::EXECUTE
@@ -286,6 +293,30 @@ mod tests {
     );
     assert!(regions.len() > 5);
     Ok(())
+  }
+
+  #[test]
+  fn query_range_clamps_range_exceeding_address_space() -> Result<()> {
+    let pages = [Protection::READ, Protection::READ_EXECUTE, Protection::READ];
+    let map = alloc_pages(&pages);
+
+    for offset in [0, 1, page::size() - 1] {
+      let address = unsafe { map.as_ptr().add(offset) };
+      let regions = query_range(address, usize::MAX)?
+        .take(pages.len())
+        .collect::<Result<alloc::vec::Vec<_>>>()?;
+
+      assert!(regions.iter().map(Region::protection).eq(pages));
+    }
+    Ok(())
+  }
+
+  #[test]
+  fn query_range_rejects_empty_range() {
+    assert!(matches!(
+      query_range(core::ptr::null::<()>(), 0),
+      Err(Error::InvalidParameter("size"))
+    ));
   }
 
   #[test]

@@ -18,7 +18,7 @@ use crate::{Result, os, util};
 ///
 /// - If an interaction with the underlying operating system fails, an error
 ///   will be returned.
-/// - If size is zero,
+/// - If size is zero, or the range exceeds the address space,
 ///   [`Error::InvalidParameter`](crate::Error::InvalidParameter) will be
 ///   returned.
 ///
@@ -55,7 +55,7 @@ pub fn lock<T>(address: *const T, size: usize) -> Result<LockGuard> {
 ///
 /// - If an interaction with the underlying operating system fails, an error
 ///   will be returned.
-/// - If size is zero,
+/// - If size is zero, or the range exceeds the address space,
 ///   [`Error::InvalidParameter`](crate::Error::InvalidParameter) will be
 ///   returned.
 ///
@@ -104,7 +104,7 @@ unsafe impl Sync for LockGuard {}
 mod tests {
   use super::*;
   use crate::tests::util::alloc_pages;
-  use crate::{Protection, page};
+  use crate::{Error, Protection, page};
   use core::mem;
 
   #[test]
@@ -119,5 +119,20 @@ mod tests {
     let map = alloc_pages(&[Protection::READ_WRITE]);
     mem::forget(lock(map.as_ptr(), page::size())?);
     unsafe { unlock(map.as_ptr(), page::size()) }
+  }
+
+  #[test]
+  fn lock_and_unlock_reject_range_exceeding_address_space() {
+    let map = alloc_pages(&[Protection::READ_WRITE]);
+    let address = unsafe { map.as_ptr().add(1) };
+
+    assert!(matches!(
+      lock(address, usize::MAX),
+      Err(Error::InvalidParameter("size"))
+    ));
+    assert!(matches!(
+      unsafe { unlock(address, usize::MAX) },
+      Err(Error::InvalidParameter("size"))
+    ));
   }
 }

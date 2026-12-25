@@ -22,7 +22,7 @@ use crate::{Protection, QueryIter, Region, Result, os, util};
 ///
 /// - If an interaction with the underlying operating system fails, an error
 ///   will be returned.
-/// - If size is zero,
+/// - If size is zero, or the range exceeds the address space,
 ///   [`Error::InvalidParameter`](crate::Error::InvalidParameter) will be
 ///   returned.
 ///
@@ -94,7 +94,7 @@ pub unsafe fn protect<T>(address: *const T, size: usize, protection: Protection)
 ///
 /// - If an interaction with the underlying operating system fails, an error
 ///   will be returned.
-/// - If size is zero,
+/// - If size is zero, or the range exceeds the address space,
 ///   [`Error::InvalidParameter`](crate::Error::InvalidParameter) will be
 ///   returned.
 ///
@@ -169,7 +169,7 @@ unsafe impl Sync for ProtectGuard {}
 mod tests {
   use super::*;
   use crate::tests::util::alloc_pages;
-  use crate::{page, query, query_range};
+  use crate::{Error, page, query, query_range};
   use core::ptr;
 
   #[test]
@@ -341,6 +341,24 @@ mod tests {
         (0x5000..0x7000, Protection::READ),
       ]
     );
+  }
+
+  #[test]
+  fn protect_rejects_range_exceeding_address_space() -> Result<()> {
+    let map = alloc_pages(&[Protection::READ]);
+    let address = unsafe { map.as_ptr().add(1) };
+
+    assert!(matches!(
+      unsafe { protect(address, usize::MAX, Protection::READ_WRITE) },
+      Err(Error::InvalidParameter("size"))
+    ));
+    assert!(matches!(
+      unsafe { protect_with_handle(address, usize::MAX, Protection::READ_WRITE) },
+      Err(Error::InvalidParameter("size"))
+    ));
+
+    assert_eq!(query(address)?.protection(), Protection::READ);
+    Ok(())
   }
 
   #[test]
