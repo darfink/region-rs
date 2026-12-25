@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [4.1.1] - 2026-12-26
+
+### Fixed
+
+- Fixed an ambiguous documentation link on `alloc_at`, which caused the docs.rs
+  build of 4.1.0 to fail.
+
 ## [4.1.0] - 2026-12-25
 
 ### Fixed
@@ -148,7 +155,8 @@ All notable changes to this project will be documented in this file.
 - Removed `page::size_from_range`.
 - Removed deprecated functionality.
 
-[unreleased]: https://github.com/darfink/region-rs/compare/v4.1.0...HEAD
+[unreleased]: https://github.com/darfink/region-rs/compare/v4.1.1...HEAD
+[4.1.1]: https://github.com/darfink/region-rs/compare/v4.1.0...v4.1.1
 [4.1.0]: https://github.com/darfink/region-rs/compare/v4.0.3...v4.1.0
 [4.0.3]: https://github.com/darfink/region-rs/compare/v4.0.2...v4.0.3
 [4.0.2]: https://github.com/darfink/region-rs/compare/v4.0.1...v4.0.2
