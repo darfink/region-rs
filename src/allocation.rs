@@ -189,7 +189,7 @@ pub fn alloc(size: usize, protection: Protection) -> Result<Allocation> {
 /// # Parameters
 ///
 /// - The address is rounded down to the closest page boundary. If this results in
-///   a null address, the operating system decides the address, as for [`alloc`].
+///   a null address, the operating system decides the address, as for [`alloc()`].
 /// - The size may not be zero.
 /// - The size is rounded up to the closest page boundary, relative to the
 ///   address.
