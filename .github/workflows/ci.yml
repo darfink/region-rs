@@ -13,6 +13,7 @@ jobs:
   test:
     name: Test (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -79,6 +80,7 @@ jobs:
   test-bsd:
     name: Test (${{ matrix.target }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         shell: cpa.sh {0}
@@ -130,6 +132,7 @@ jobs:
   check:
     name: Check (${{ matrix.target }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -159,6 +162,7 @@ jobs:
   check-mach2:
     name: Check (mach2 ${{ matrix.mach2 }})
     runs-on: macos-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -186,6 +190,7 @@ jobs:
   check-hurd:
     name: Check (x86_64-unknown-hurd-gnu)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -208,6 +213,7 @@ jobs:
   msrv:
     name: MSRV
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -221,6 +227,7 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v6

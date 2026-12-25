@@ -200,7 +200,8 @@ pub fn alloc(size: usize, protection: Protection) -> Result<Allocation> {
 ///   will be returned.
 /// - If the range is already in use, or the operating system cannot allocate
 ///   memory at the address, an error will be returned.
-/// - If size is zero, [`Error::InvalidParameter`] will be returned.
+/// - If size is zero, or the range exceeds the address space,
+///   [`Error::InvalidParameter`] will be returned.
 #[inline]
 pub fn alloc_at<T>(address: *const T, size: usize, protection: Protection) -> Result<Allocation> {
   let (address, size) = util::round_to_page_boundaries(address, size)?;
@@ -325,6 +326,18 @@ mod tests {
 
     let bytes = unsafe { core::slice::from_raw_parts(base, size) };
     assert!(bytes.iter().all(|byte| *byte == 0xAA));
+    Ok(())
+  }
+
+  #[test]
+  fn alloc_at_rejects_range_exceeding_address_space() -> Result<()> {
+    let memory = alloc(1, Protection::NONE)?;
+    let address = memory.as_ptr::<u8>().wrapping_add(1);
+
+    assert!(matches!(
+      alloc_at(address, usize::MAX, Protection::NONE),
+      Err(Error::InvalidParameter("size"))
+    ));
     Ok(())
   }
 

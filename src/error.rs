@@ -105,7 +105,12 @@ impl Error {
 fn last_os_error_code() -> i32 {
   #[cfg(unix)]
   {
-    #[cfg(any(target_os = "linux", target_os = "hurd", target_os = "fuchsia"))]
+    #[cfg(any(
+      target_os = "linux",
+      target_os = "hurd",
+      target_os = "fuchsia",
+      target_os = "redox"
+    ))]
     unsafe {
       *libc::__errno_location()
     }
@@ -136,6 +141,7 @@ fn last_os_error_code() -> i32 {
       target_os = "android",
       target_os = "hurd",
       target_os = "fuchsia",
+      target_os = "redox",
       target_os = "macos",
       target_os = "ios",
       target_os = "freebsd",

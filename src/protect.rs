@@ -1,4 +1,5 @@
 use alloc::vec::Vec;
+use core::ops::Range;
 
 use crate::{Protection, QueryIter, Region, Result, os, util};
 
@@ -21,7 +22,7 @@ use crate::{Protection, QueryIter, Region, Result, os, util};
 ///
 /// - If an interaction with the underlying operating system fails, an error
 ///   will be returned.
-/// - If size is zero,
+/// - If size is zero, or the range exceeds the address space,
 ///   [`Error::InvalidParameter`](crate::Error::InvalidParameter) will be
 ///   returned.
 ///
@@ -93,7 +94,7 @@ pub unsafe fn protect<T>(address: *const T, size: usize, protection: Protection)
 ///
 /// - If an interaction with the underlying operating system fails, an error
 ///   will be returned.
-/// - If size is zero,
+/// - If size is zero, or the range exceeds the address space,
 ///   [`Error::InvalidParameter`](crate::Error::InvalidParameter) will be
 ///   returned.
 ///
@@ -114,19 +115,23 @@ pub unsafe fn protect_with_handle<T>(
   // Apply the desired protection flags
   unsafe { protect(address, size, protection)? };
 
-  if let Some(region) = regions.first_mut() {
-    // Offset the lower region to the smallest page boundary
-    region.base = address.cast();
-    region.size -= address.addr().saturating_sub(region.as_range().start);
-  }
-
-  if let Some(region) = regions.last_mut() {
-    // Truncate the upper region to the smallest page boundary
-    let protect_end = address.addr().saturating_add(size);
-    region.size -= region.as_range().end.saturating_sub(protect_end);
-  }
+  let range = address.addr()..address.addr().saturating_add(size);
+  clamp_regions(&mut regions, range);
 
   Ok(ProtectGuard::new(regions))
+}
+
+/// Limits regions to the parts within a range, and removes any without one.
+fn clamp_regions(regions: &mut Vec<Region>, range: Range<usize>) {
+  for region in regions.iter_mut() {
+    let start = region.as_range().start.max(range.start);
+    let end = region.as_range().end.min(range.end);
+    region.base = core::ptr::with_exposed_provenance(start);
+    region.size = end.saturating_sub(start);
+  }
+
+  // OpenBSD can report empty regions, which cannot be protected
+  regions.retain(|region| !region.is_empty());
 }
 
 /// An RAII guard for a scoped protection change.
@@ -164,7 +169,7 @@ unsafe impl Sync for ProtectGuard {}
 mod tests {
   use super::*;
   use crate::tests::util::alloc_pages;
-  use crate::{page, query, query_range};
+  use crate::{Error, page, query, query_range};
   use core::ptr;
 
   #[test]
@@ -306,6 +311,100 @@ mod tests {
       assert_eq!(region.protection(), *expected);
     }
 
+    Ok(())
+  }
+
+  #[test]
+  fn clamp_regions_limits_outer_and_removes_empty_regions() {
+    let region = |range: Range<usize>, protection| Region {
+      base: ptr::without_provenance(range.start),
+      size: range.len(),
+      protection,
+      ..Region::default()
+    };
+    let mut regions = alloc::vec![
+      region(0x1000..0x4000, Protection::READ_WRITE),
+      region(0x4000..0x4000, Protection::NONE),
+      region(0x5000..0x9000, Protection::READ),
+    ];
+
+    clamp_regions(&mut regions, 0x3000..0x7000);
+
+    let result = regions
+      .iter()
+      .map(|region| (region.as_range(), region.protection()))
+      .collect::<Vec<_>>();
+    assert_eq!(
+      result,
+      [
+        (0x3000..0x4000, Protection::READ_WRITE),
+        (0x5000..0x7000, Protection::READ),
+      ]
+    );
+  }
+
+  #[test]
+  fn protect_rejects_range_exceeding_address_space() -> Result<()> {
+    let map = alloc_pages(&[Protection::READ]);
+    let address = unsafe { map.as_ptr().add(1) };
+
+    assert!(matches!(
+      unsafe { protect(address, usize::MAX, Protection::READ_WRITE) },
+      Err(Error::InvalidParameter("size"))
+    ));
+    assert!(matches!(
+      unsafe { protect_with_handle(address, usize::MAX, Protection::READ_WRITE) },
+      Err(Error::InvalidParameter("size"))
+    ));
+
+    assert_eq!(query(address)?.protection(), Protection::READ);
+    Ok(())
+  }
+
+  #[test]
+  fn protect_with_handle_restores_every_subrange() -> Result<()> {
+    let pz = page::size();
+    // Adjacent pages share protection, so ranges can start & end mid-region
+    let pages = [
+      Protection::READ_WRITE,
+      Protection::READ_WRITE,
+      Protection::READ_WRITE,
+      Protection::READ,
+      Protection::READ,
+      Protection::NONE,
+    ];
+    let map = crate::alloc(pz * pages.len(), Protection::READ_WRITE)?;
+    let base = map.as_ptr::<u8>();
+
+    for start in 0..pages.len() {
+      for end in start + 1..=pages.len() {
+        unsafe {
+          for (index, protection) in pages.iter().enumerate() {
+            protect(base.add(pz * index), pz, *protection)?;
+          }
+
+          let size = pz * (end - start);
+          let handle = protect_with_handle(base.add(pz * start), size, Protection::READ_EXECUTE)?;
+
+          for (index, original) in pages.iter().enumerate() {
+            let expected = if (start..end).contains(&index) {
+              Protection::READ_EXECUTE
+            } else {
+              *original
+            };
+            let actual = query(base.add(pz * index))?.protection();
+            assert_eq!(actual, expected, "held: page {index}, range {start}..{end}");
+          }
+
+          drop(handle);
+
+          for (index, expected) in pages.iter().enumerate() {
+            let actual = query(base.add(pz * index))?.protection();
+            assert_eq!(actual, *expected, "page {index}, range {start}..{end}");
+          }
+        }
+      }
+    }
     Ok(())
   }
 }

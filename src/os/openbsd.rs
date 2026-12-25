@@ -9,7 +9,6 @@ use libc::{
 pub struct QueryIter {
   mib: [c_int; 3],
   vmentry: kinfo_vmentry,
-  previous_boundary: usize,
   upper_bound: usize,
 }
 
@@ -19,7 +18,6 @@ impl QueryIter {
       mib: [CTL_KERN, KERN_PROC_VMMAP, unsafe { getpid() }],
       vmentry: unsafe { MaybeUninit::zeroed().assume_init() },
       upper_bound: (origin as usize).saturating_add(size),
-      previous_boundary: 0,
     })
   }
 
@@ -53,7 +51,10 @@ impl Iterator for QueryIter {
       return Some(Err(Error::last_os_error()));
     }
 
-    if len == 0 || self.vmentry.kve_end as usize == self.previous_boundary {
+    // Nothing is returned once there are no more regions. Do not compare with the
+    // previous region to detect this. Another thread can split that region between
+    // two calls, in which case the next region ends at the same address.
+    if len == 0 {
       return None;
     }
 
@@ -70,7 +71,6 @@ impl Iterator for QueryIter {
     // `kve_start`, the address can simply be incremented by one to retrieve the
     // next region.
     self.vmentry.kve_start += 1;
-    self.previous_boundary = self.vmentry.kve_end as usize;
     Some(Ok(region))
   }
 }

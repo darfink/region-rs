@@ -11,6 +11,22 @@ All notable changes to this project will be documented in this file.
 - `alloc_at` can now allocate writable and executable memory on macOS on Apple
   Silicon.
 
+## [4.0.3] - 2026-12-25
+
+### Fixed
+
+- Dropping a `ProtectGuard` no longer changes the protection of pages past the
+  range, when the range starts inside a region and spans several (#45).
+- Queries on OpenBSD no longer end early if another thread splits a region, which
+  could cause mapped memory to be reported as unmapped.
+- A range that exceeds the address space no longer overflows, which caused a panic
+  in debug builds, and only part of the range to be used in release builds.
+  `query_range` clamps the range, while `protect`, `protect_with_handle`, `lock`,
+  `unlock` and `alloc_at` return `Error::InvalidParameter`.
+- `Protection::READ` and `Protection::EXECUTE` are no longer swapped on GNU/Hurd
+  and Redox.
+- `Error::SystemCall` now contains the actual error code on Redox, instead of 0.
+
 ## [4.0.2] - 2026-11-19
 
 ### Changed
@@ -130,7 +146,8 @@ All notable changes to this project will be documented in this file.
 - Removed `page::size_from_range`.
 - Removed deprecated functionality.
 
-[unreleased]: https://github.com/darfink/region-rs/compare/v4.0.2...HEAD
+[unreleased]: https://github.com/darfink/region-rs/compare/v4.0.3...HEAD
+[4.0.3]: https://github.com/darfink/region-rs/compare/v4.0.2...v4.0.3
 [4.0.2]: https://github.com/darfink/region-rs/compare/v4.0.1...v4.0.2
 [4.0.1]: https://github.com/darfink/region-rs/compare/v4.0.0...v4.0.1
 [4.0.0]: https://github.com/darfink/region-rs/compare/v3.0.2...v4.0.0
