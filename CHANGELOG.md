@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-12-25
+
 ### Fixed
 
 - `alloc_at` no longer replaces existing mappings on Unix. It now returns an
@@ -146,7 +148,8 @@ All notable changes to this project will be documented in this file.
 - Removed `page::size_from_range`.
 - Removed deprecated functionality.
 
-[unreleased]: https://github.com/darfink/region-rs/compare/v4.0.3...HEAD
+[unreleased]: https://github.com/darfink/region-rs/compare/v4.1.0...HEAD
+[4.1.0]: https://github.com/darfink/region-rs/compare/v4.0.3...v4.1.0
 [4.0.3]: https://github.com/darfink/region-rs/compare/v4.0.2...v4.0.3
 [4.0.2]: https://github.com/darfink/region-rs/compare/v4.0.1...v4.0.2
 [4.0.1]: https://github.com/darfink/region-rs/compare/v4.0.0...v4.0.1
