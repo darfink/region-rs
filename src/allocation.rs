@@ -174,6 +174,9 @@ pub fn alloc(size: usize, protection: Protection) -> Result<Allocation> {
 /// Allocates one or more pages of memory, at a specific address, with a defined
 /// protection.
 ///
+/// Existing mappings are never replaced. If any part of the range is already
+/// mapped, an error is returned.
+///
 /// The returned allocation is not guaranteed to reside at the requested
 /// address. For example, on Windows, new allocations outside already-reserved
 /// memory are aligned to the OS allocation granularity (typically 64 KiB).
@@ -181,11 +184,12 @@ pub fn alloc(size: usize, protection: Protection) -> Result<Allocation> {
 /// # Implementation
 ///
 /// This function is implemented using `VirtualAlloc` on Windows, and `mmap`
-/// with `MAP_FIXED` on POSIX.
+/// (without replacing existing mappings) on POSIX.
 ///
 /// # Parameters
 ///
-/// - The address is rounded down to the closest page boundary.
+/// - The address is rounded down to the closest page boundary. If this results in
+///   a null address, the operating system decides the address, as for [`alloc`].
 /// - The size may not be zero.
 /// - The size is rounded up to the closest page boundary, relative to the
 ///   address.
@@ -194,6 +198,8 @@ pub fn alloc(size: usize, protection: Protection) -> Result<Allocation> {
 ///
 /// - If an interaction with the underlying operating system fails, an error
 ///   will be returned.
+/// - If the range is already in use, or the operating system cannot allocate
+///   memory at the address, an error will be returned.
 /// - If size is zero, or the range exceeds the address space,
 ///   [`Error::InvalidParameter`] will be returned.
 #[inline]
@@ -273,9 +279,53 @@ mod tests {
 
   #[test]
   fn alloc_can_allocate_unused_region() -> Result<()> {
-    let base = alloc(1, Protection::NONE)?.as_ptr::<()>();
-    let memory = alloc_at(base, 1, Protection::READ_WRITE)?;
-    assert_eq!(memory.as_ptr(), base);
+    alloc_at_freed_page(Protection::READ_WRITE)
+  }
+
+  #[test]
+  #[cfg(not(any(target_os = "openbsd", target_os = "netbsd")))]
+  fn alloc_can_allocate_unused_executable_region() -> Result<()> {
+    alloc_at_freed_page(Protection::READ_WRITE_EXECUTE)
+  }
+
+  fn alloc_at_freed_page(protection: Protection) -> Result<()> {
+    // Tests run concurrently, so another thread may map the freed page before
+    // it is requested. Retry to rule out such a race.
+    let mut attempts = alloc::vec::Vec::new();
+    for _ in 0..16 {
+      let base = alloc(1, Protection::NONE)?.as_ptr::<()>();
+      match alloc_at(base, 1, protection) {
+        Ok(memory) => {
+          assert_eq!(memory.as_ptr(), base);
+          return Ok(());
+        }
+        Err(error) => attempts.push(error),
+      }
+    }
+
+    panic!("expected a freed page to be available, got {attempts:?}");
+  }
+
+  #[test]
+  fn alloc_at_does_not_replace_mapped_memory() -> Result<()> {
+    let pz = page::size();
+    let mut memory = alloc(pz * 3, Protection::READ_WRITE)?;
+    let base = memory.as_mut_ptr::<u8>();
+    let size = memory.len();
+    unsafe { base.write_bytes(0xAA, size) };
+
+    // Within, across the start, across the end & around the mapped memory
+    for (address, size) in [
+      (base.wrapping_add(pz), pz),
+      (base.wrapping_sub(pz), pz * 2),
+      (base.wrapping_add(pz * 2), pz * 2),
+      (base.wrapping_sub(pz), pz * 5),
+    ] {
+      assert!(alloc_at(address, size, Protection::READ_WRITE).is_err());
+    }
+
+    let bytes = unsafe { core::slice::from_raw_parts(base, size) };
+    assert!(bytes.iter().all(|byte| *byte == 0xAA));
     Ok(())
   }
 

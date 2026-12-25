@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `alloc_at` no longer replaces existing mappings on Unix. It now returns an
+  error if the range is in use, as it does on Windows (#46).
+- `alloc_at` can now allocate writable and executable memory on macOS on Apple
+  Silicon.
+
 ## [4.0.3] - 2026-12-25
 
 ### Fixed

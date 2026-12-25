@@ -1,6 +1,51 @@
 use crate::{Error, Protection, Result};
-use libc::{MAP_ANON, MAP_FAILED, MAP_FIXED, MAP_PRIVATE};
+use libc::{MAP_ANON, MAP_FAILED, MAP_PRIVATE};
 use libc::{PROT_EXEC, PROT_NONE, PROT_READ, PROT_WRITE};
+
+/// Flags for mapping memory at a specific address.
+///
+/// `MAP_FIXED` on its own must never be used, since it replaces any existing
+/// mappings. None of these flags do.
+///
+/// Without any flag the address is a hint, which most kernels follow if the
+/// range is free. The others need a flag: FreeBSD & NetBSD ignore hints close to
+/// the data segment, Linux ignores them close to a stack, and Redox ignores them
+/// entirely. Linux before 4.17 does not know its flag, and treats the address as
+/// a hint.
+const MAP_AT_ADDRESS: libc::c_int = {
+  #[cfg(target_os = "linux")]
+  {
+    libc::MAP_FIXED_NOREPLACE
+  }
+  #[cfg(target_os = "android")]
+  {
+    // `MAP_FIXED_NOREPLACE`, which `libc` does not define for Android
+    0x100000
+  }
+  #[cfg(target_os = "freebsd")]
+  {
+    libc::MAP_FIXED | libc::MAP_EXCL
+  }
+  #[cfg(target_os = "netbsd")]
+  {
+    libc::MAP_TRYFIXED
+  }
+  #[cfg(target_os = "redox")]
+  {
+    // `MAP_FIXED_NOREPLACE`, which older versions of `libc` do not define
+    0x000C
+  }
+  #[cfg(not(any(
+    target_os = "linux",
+    target_os = "android",
+    target_os = "freebsd",
+    target_os = "netbsd",
+    target_os = "redox"
+  )))]
+  {
+    0
+  }
+};
 
 pub fn page_size() -> usize {
   unsafe { libc::sysconf(libc::_SC_PAGESIZE) as usize }
@@ -20,7 +65,7 @@ pub unsafe fn alloc(base: *const (), size: usize, protection: Protection) -> Res
   let mut flags = MAP_PRIVATE | MAP_ANON;
 
   if !base.is_null() {
-    flags |= MAP_FIXED;
+    flags |= MAP_AT_ADDRESS;
   }
 
   #[cfg(all(target_vendor = "apple", target_arch = "aarch64"))]
@@ -34,6 +79,11 @@ pub unsafe fn alloc(base: *const (), size: usize, protection: Protection) -> Res
 
   match unsafe { libc::mmap(base.cast_mut().cast(), size, native_prot, flags, -1, 0) } {
     MAP_FAILED => Err(Error::last_os_error()),
+    // The kernel picks another address if it cannot use the requested one
+    address if !base.is_null() && address.addr() != base.addr() => {
+      unsafe { free(address.cast(), size)? };
+      Err(Error::SystemCall(libc::EEXIST))
+    }
     address => Ok(address.cast()),
   }
 }
