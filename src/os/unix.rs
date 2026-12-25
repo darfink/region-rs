@@ -1,6 +1,6 @@
 use crate::{Error, Protection, Result};
 use libc::{MAP_ANON, MAP_FAILED, MAP_FIXED, MAP_PRIVATE};
-use libc::{PROT_EXEC, PROT_READ, PROT_WRITE};
+use libc::{PROT_EXEC, PROT_NONE, PROT_READ, PROT_WRITE};
 
 pub fn page_size() -> usize {
   unsafe { libc::sysconf(libc::_SC_PAGESIZE) as usize }
@@ -67,26 +67,46 @@ pub fn unlock(base: *const (), size: usize) -> Result<()> {
 }
 
 impl Protection {
-  fn to_native(self) -> libc::c_int {
-    // This is directly mapped to its native counterpart to allow users to
-    // include non-standard flags with `Protection::from_bits_retain`.
-    self.bits() as libc::c_int
+  const fn to_native(self) -> libc::c_int {
+    // Any other flags are already native. This allows users to include
+    // non-standard flags with `Protection::from_bits_retain`.
+    let mut native = self.difference(Protection::READ_WRITE_EXECUTE).bits() as libc::c_int;
+
+    if self.contains(Protection::READ) {
+      native |= PROT_READ;
+    }
+    if self.contains(Protection::WRITE) {
+      native |= PROT_WRITE;
+    }
+    if self.contains(Protection::EXECUTE) {
+      native |= PROT_EXEC;
+    }
+
+    native
   }
 }
+
+// The native values differ between platforms (e.g. `PROT_READ` is 4 on Hurd &
+// Redox). Check them at compile time, since CI cannot run tests on all platforms.
+const _: () = {
+  assert!(Protection::NONE.to_native() == PROT_NONE);
+  assert!(Protection::READ.to_native() == PROT_READ);
+  assert!(Protection::WRITE.to_native() == PROT_WRITE);
+  assert!(Protection::EXECUTE.to_native() == PROT_EXEC);
+};
 
 #[cfg(test)]
 mod tests {
   use super::*;
-  use libc::PROT_NONE;
 
   #[test]
-  fn protection_flags_match_unix_constants() {
-    assert_eq!(Protection::NONE.bits(), PROT_NONE as usize);
-    assert_eq!(Protection::READ.bits(), PROT_READ as usize);
-    assert_eq!(Protection::WRITE.bits(), PROT_WRITE as usize);
+  fn non_standard_protection_flags_are_retained() {
+    let flag = 1 << 4;
+    let protection = Protection::READ_EXECUTE | Protection::from_bits_retain(flag);
+
     assert_eq!(
-      Protection::READ_WRITE_EXECUTE,
-      Protection::from_bits_truncate((PROT_READ | PROT_WRITE | PROT_EXEC) as usize)
+      protection.to_native(),
+      PROT_READ | PROT_EXEC | flag as libc::c_int
     );
   }
 
