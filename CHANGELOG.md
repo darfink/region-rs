@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [4.1.2] - 2026-12-28
+
+### Changed
+
+- Widened the `windows-sys` requirement to `>=0.52, <0.102`, allowing dependents to
+  share a single `windows-sys` version with 0.101 (thanks
+  [@xtqqczze](https://github.com/xtqqczze); #44).
+
 ## [4.1.1] - 2026-12-26
 
 ### Fixed
@@ -155,7 +163,8 @@ All notable changes to this project will be documented in this file.
 - Removed `page::size_from_range`.
 - Removed deprecated functionality.
 
-[unreleased]: https://github.com/darfink/region-rs/compare/v4.1.1...HEAD
+[unreleased]: https://github.com/darfink/region-rs/compare/v4.1.2...HEAD
+[4.1.2]: https://github.com/darfink/region-rs/compare/v4.1.1...v4.1.2
 [4.1.1]: https://github.com/darfink/region-rs/compare/v4.1.0...v4.1.1
 [4.1.0]: https://github.com/darfink/region-rs/compare/v4.0.3...v4.1.0
 [4.0.3]: https://github.com/darfink/region-rs/compare/v4.0.2...v4.0.3
