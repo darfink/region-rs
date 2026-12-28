@@ -27,7 +27,9 @@ libc = { version = "0.2.172", default-features = false }
 mach2 = { version = ">=0.4.2, <0.8", default-features = false }
 
 [target.'cfg(windows)'.dependencies.windows-sys]
-# Accept a range so dependents can unify on a single windows-sys version.
+# Accept a range so dependents can use a single windows-sys version. Cargo picks
+# the newest one, so dependents on an older version need to unify them manually:
+# `cargo update -p windows-sys@0.101.0 --precise 0.61.2`
 version = ">=0.52, <0.102"
 features = [
   "Win32_Foundation",
