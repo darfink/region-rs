@@ -76,7 +76,7 @@ fn main() -> region::Result<()> {
 
 - **MSRV & edition:** Rust 1.85+, edition 2024.
 - **`bitflags` 2.x:** Prefer the safe `Protection::from_bits_retain` over the deprecated `from_bits_unchecked`.
-- **Dependency ranges:** `windows-sys` accepts `>=0.52, <=0.61` and `mach2` accepts `>=0.4.2, <0.8` so downstream crates can unify on one version.
+- **Dependency ranges:** `windows-sys` accepts `>=0.52, <0.102` and `mach2` accepts `>=0.4.2, <0.8` so downstream crates can unify on one version.
 - **Upgrading from 3.x:** `unlock` is now `unsafe`, `Error::SystemCall` stores a raw `i32` OS error code (with `as_io_error` / `into_io_error` under `std`), and allocating with `Protection::NONE` on Windows reserves address space without committing physical pages. See [CHANGELOG.md](CHANGELOG.md) for full details.
 
 ## License
